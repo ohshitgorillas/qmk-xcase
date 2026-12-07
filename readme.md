@@ -3,7 +3,7 @@ xcase is a QMK feature that replaces spaces with a chosen delimiter, allowing yo
 
 This was inspired by the "case modes" scripts at https://github.com/andrewjrae/kyria-keymap/tree/master, which are now out of date due to reliance on a custom Caps Word implementation. xcase, on the other hand, does not rely on Caps Word (which has since become a standard QMK feature) but rather simply captures and replaces spaces.
 
-Compatible with layer-tap and mod-tap keys.
+Compatible with layer-tap and mod-tap keys: a tapped `LT(1, KC_SPC)` is a space like any other, and holding it still gives you the layer.
 
 
 ## Adding xcase To Your Keymap
@@ -68,7 +68,7 @@ void leader_end_user(void) {
     }
 }
 ```
-For camelCase, you may pass KC_LSFT, KC_RSFT, OS_LSFT, or OS_RSFT. They all resolve to a one-shot left shift.
+For camelCase, you may pass KC_LSFT, KC_RSFT, OS_LSFT, or OS_RSFT. They all resolve to a one-shot left shift. camelCase is unavailable in a build that defines `NO_ACTION_ONESHOT`.
 
 
 ### Dynamic Delimiters
@@ -84,6 +84,7 @@ void leader_end_user(void) {
 
         // Get the next keycode in the sequence
         uint16_t third_key = leader_sequence[2];
+        uint16_t delimiter;
         switch (third_key) {
             case KC_LSFT:  // if shift is the third key,
             case KC_RSFT:  // do not allow it to trigger xcase directly
@@ -153,9 +154,13 @@ The mode will terminate in one of two ways:
     - Backspace or Delete
     - Arrow keys
     - Common delimiters (`_`, `-`)
-    - The delimiter itself (if not listed above)
+    - The delimiter itself (if not listed above), including its base key typed with Shift held
     - Any keycodes specifically "excluded" by the user (see [Adding Excluded Keys](#adding-excluded-keys))
-2. Press the spacebar twice. The script will automatically delete the last trailing delimiter it added (e.g., `my_var_` followed by a space becomes `my_var `), and xcase is exited.
+2. Press the spacebar twice. xcase will automatically delete the last trailing delimiter it added (e.g., `my_var_` followed by a space becomes `my_var `), and xcase is exited. In camelCase the pending shift is dropped instead, and with Caps Lock as the delimiter the last toggle is undone.
+
+Two kinds of keypress are passed through without replacing anything or ending the mode:
+- Space with Ctrl, Alt/Opt or GUI/Cmd held, so shortcuts like Cmd+Space still work.
+- A mod-tap or layer-tap key that is held rather than tapped.
 
 ### Adding Excluded Keys
 To add keys to the list of keys that won't trigger the end of xcase, use the `add_xcase_exclusion_keycode` function. For example, to prevent `.` from ending xcase, use:
