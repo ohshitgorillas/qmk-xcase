@@ -15,13 +15,30 @@ static uint16_t exclusion_keycodes[MAX_EXCLUSION_KEYCODES];
 static uint8_t exclusion_keycode_count = 0;
 
 
+// private functions
+
+/**
+ * @brief Check if a keycode is on the user's exclusion list.
+ * @param keycode The keycode to check.
+ * @return True if the user added the keycode, false otherwise.
+ */
+static bool is_user_exclusion_keycode(uint16_t keycode) {
+    for (uint8_t i = 0; i < exclusion_keycode_count; i++) {
+        if (exclusion_keycodes[i] == keycode) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 // public functions
 
 /**
  * @brief Check if xcase is active.
  * @return True if xcase is active, false otherwise.
  */
- bool is_xcase_active(void) {
+bool is_xcase_active(void) {
     return xcase_active;
 }
 
@@ -34,10 +51,17 @@ static uint8_t exclusion_keycode_count = 0;
  */
 bool is_xcase_exclusion_keycode(uint16_t keycode) {
     // pass keycodes on the user's exclusion list
-    for (uint8_t i = 0; i < exclusion_keycode_count; i++) {
-        if (exclusion_keycodes[i] == keycode) {
-            return true;
-        }
+    if (is_user_exclusion_keycode(keycode)) {
+        return true;
+    }
+
+    // pass the active delimiter, typed by hand: either the exact keycode,
+    // or its base key (e.g. Shift held + KC_SLSH when the delimiter is KC_QUES)
+    if (xcase_active &&
+        (keycode == xcase_delimiter ||
+         keycode == QK_MODS_GET_BASIC_KEYCODE(xcase_delimiter))
+    ) {
+        return true;
     }
 
     // pass layering keys and one-shot mods
@@ -104,11 +128,11 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
  * @brief Add a keycode to the exclusion list.
  * @param keycode The keycode to add.
  */
- void add_xcase_exclusion_keycode(uint16_t keycode) {
+void add_xcase_exclusion_keycode(uint16_t keycode) {
     if (exclusion_keycode_count >= MAX_EXCLUSION_KEYCODES) {
         return;  // List is full
     }
-    if (is_xcase_exclusion_keycode(keycode)) {
+    if (is_user_exclusion_keycode(keycode)) {
         return;  // Already in list
     }
     exclusion_keycodes[exclusion_keycode_count++] = keycode;
@@ -119,7 +143,7 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
  * @brief Remove a keycode from the exclusion list.
  * @param keycode The keycode to remove.
  */
- void remove_xcase_exclusion_keycode(uint16_t keycode) {
+void remove_xcase_exclusion_keycode(uint16_t keycode) {
     for (uint8_t i = 0; i < exclusion_keycode_count; i++) {
         if (exclusion_keycodes[i] == keycode) {
             // Shift remaining elements down
@@ -138,7 +162,23 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
  * @param delimiter The keycode to use as a delimiter.
  */
 void enable_xcase_with(uint16_t delimiter) {
-    // 1. Analyze Modifiers
+    // 1. camelCase
+    // Any plain or one-shot shift means "shift the next letter".
+    // Simplify them all to KC_LSFT.
+    switch (delimiter) {
+        case KC_LSFT:
+        case KC_RSFT:
+        case OS_LSFT:
+        case OS_RSFT:
+#ifdef NO_ACTION_ONESHOT
+            return;  // camelCase needs one-shot mods
+#else
+            delimiter = KC_LSFT;
+            break;
+#endif
+    }
+
+    // 2. Analyze Modifiers
     // Extract the high bits (modifiers) from the keycode
     uint16_t mods = delimiter & ~0xFF;
 
@@ -149,33 +189,25 @@ void enable_xcase_with(uint16_t delimiter) {
     bool is_visual_mod = (mods == QK_LSFT) ||
                          (mods == QK_LALT) ||
                          (mods == QK_RALT) ||           // also AltGr
-                         (mods == (QK_LSFT | QK_LALT)); // Shift+Opt (e.g. )
+                         (mods == (QK_LSFT | QK_LALT)); // Shift+Opt
 
-    // 2. Rejection Logic: Stage 1
+    // 3. Rejection Logic: Stage 1
     // If it's NOT a basic key AND it doesn't have valid visual modifiers, reject it.
     if (!IS_QK_BASIC(delimiter) && !is_visual_mod) {
         return;
     }
 
-    // 2. Rejection Logic: Stage 2
-    // Specific keycode rejections and handling
-    switch (delimiter) {
-        // special handling for camelCase
+    // 4. Rejection Logic: Stage 2
+    // Reject by base key, so a modifier on top (e.g. S(KC_SPC)) changes nothing
+    switch (QK_MODS_GET_BASIC_KEYCODE(delimiter)) {
         case KC_LSFT:
         case KC_RSFT:
-        case OS_LSFT:
-        case OS_RSFT:
-            // simplify shifts to KC_LSFT
-            xcase_delimiter = KC_LSFT;
+            if (mods) {
+                return;  // a modified shift is not camelCase, and not a character
+            }
             break;
 
         // unacceptable delimiters
-#ifdef TRI_LAYER_ENABLE // Ignore Tri Layer keys.
-        case QK_TRI_LAYER_LOWER ... QK_TRI_LAYER_UPPER:
-#endif
-#ifdef LAYER_LOCK_ENABLE // Ignore Layer Lock key.
-        case QK_LAYER_LOCK:
-#endif
         case KC_NO:
         case KC_F1 ... KC_F12:
         case KC_F13 ... KC_LPAD:
@@ -197,16 +229,12 @@ void enable_xcase_with(uint16_t delimiter) {
         case KC_RCMD:
         case KC_SPACE:  // ...seriously?
             return;  // do not pass go, do not collect $200
+    }
 
-        // use the provided delimiter directly
-        default:
-            xcase_delimiter = delimiter;
-            break;
-        }
-
+    // use the provided delimiter directly
+    xcase_delimiter = delimiter;
     last_keycode = KC_NO;
     xcase_active = true;
-    add_xcase_exclusion_keycode(delimiter);
 }
 
 
@@ -216,7 +244,6 @@ void enable_xcase_with(uint16_t delimiter) {
 void disable_xcase(void) {
     xcase_active = false;
     last_keycode = KC_NO;
-    remove_xcase_exclusion_keycode(xcase_delimiter);
 }
 
 
@@ -245,50 +272,68 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
         }
     }
 
-    // If not active, pass all keys through
-    if (!xcase_active) {
+    // If not active, pass all keys through; only process on key down
+    if (!xcase_active || !record->event.pressed) {
         return true;
     }
 
-    // process on key down
-    if (record->event.pressed) {
-        // Strip mod-tap and layer-tap to get base keycode
-        uint16_t base_keycode = keycode;
-        if (IS_QK_MOD_TAP(keycode)) {
-            base_keycode = QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
-        } else if (IS_QK_LAYER_TAP(keycode)) {
-            base_keycode = QK_LAYER_TAP_GET_TAP_KEYCODE(keycode);
+    // Strip mod-tap and layer-tap to get base keycode
+    uint16_t base_keycode = keycode;
+    if (IS_QK_MOD_TAP(keycode) || IS_QK_LAYER_TAP(keycode)) {
+#ifndef NO_ACTION_TAPPING
+        if (record->tap.count == 0) {
+            // held: this is a modifier or a layer key right now, not its tap key
+            return true;
+        }
+#endif
+        base_keycode = IS_QK_MOD_TAP(keycode) ? QK_MOD_TAP_GET_TAP_KEYCODE(keycode)
+                                              : QK_LAYER_TAP_GET_TAP_KEYCODE(keycode);
+    }
+
+    if (base_keycode == KC_SPC) {
+        uint8_t mods = get_mods() | get_weak_mods();
+#ifndef NO_ACTION_ONESHOT
+        mods |= get_oneshot_mods();
+#endif
+        // Ctrl/Alt/GUI + Space is a hotkey (Spotlight, input source, ...), not a word break
+        if (mods & ~MOD_MASK_SHIFT) {
+            last_keycode = KC_NO;
+            return true;
         }
 
-        if (base_keycode == KC_SPC) {
-            // check for double space to exit xcase mode
-            if (last_keycode == KC_SPC) {
-                if (xcase_delimiter != KC_LSFT &&
-                    xcase_delimiter != KC_CAPS)
-                {
-                    tap_code(KC_BSPC); // remove the trailing delimiter for non-camelCase
-                }
-                disable_xcase();
-                return true; // Let the second space through
-            }
-
-            // replace space with delimiter
+        // check for double space to exit xcase mode
+        if (last_keycode == KC_SPC) {
+            // undo what the first space did
             if (xcase_delimiter == KC_LSFT) {
-                add_oneshot_mods(MOD_BIT(xcase_delimiter));  // add one-shot shift for camelCase
+#ifndef NO_ACTION_ONESHOT
+                del_oneshot_mods(MOD_BIT(KC_LSFT));  // drop the pending shift for camelCase
+#endif
+            } else if (xcase_delimiter == KC_CAPS) {
+                tap_code(KC_CAPS);  // toggle Caps Lock back
             } else {
-                tap_code16(xcase_delimiter);  // send the delimiter
+                tap_code(KC_BSPC);  // remove the trailing delimiter
             }
-            last_keycode = KC_SPC;
-            return false; // do not send space
+            disable_xcase();
+            return true; // Let the second space through
         }
 
-        // check if this key should continue xcase mode
-        if (!is_xcase_exclusion_keycode(base_keycode)) {
-            disable_xcase();
+        // replace space with delimiter
+        if (xcase_delimiter == KC_LSFT) {
+#ifndef NO_ACTION_ONESHOT
+            add_oneshot_mods(MOD_BIT(KC_LSFT));  // add one-shot shift for camelCase
+#endif
         } else {
-            last_keycode = base_keycode;
+            tap_code16(xcase_delimiter);  // send the delimiter
         }
-        return true;
+        last_keycode = KC_SPC;
+        return false; // do not send space
+    }
+
+    // check if this key should continue xcase mode
+    if (!is_xcase_exclusion_keycode(base_keycode)) {
+        disable_xcase();
+    } else {
+        last_keycode = base_keycode;
     }
     return true;
 }
