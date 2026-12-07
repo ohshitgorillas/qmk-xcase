@@ -72,7 +72,7 @@ For camelCase, you may pass KC_LSFT, KC_RSFT, OS_LSFT, or OS_RSFT. They all reso
 
 
 ### Dynamic Delimiters
-This module may be used to program dynamic, on-the-fly delimiters such `/` to/type/obnoxiously/long/file/paths. Youacanausealettersaasadelimitersatoo, orEVENcapsLOCKtoTYPElikeTHIS.
+This module may be used to program dynamic, on-the-fly delimiters such as `/` to/type/obnoxiously/long/file/paths. Youacanausealettersaasadelimitersatoo, orEVENcapsLOCKtoTYPElikeTHIS.
 
 In the example below for Windows, users may enter Leader, `X`, `C`, followed by any valid keypress to use it as a delimiter:
 ```c
@@ -100,77 +100,43 @@ static void strip_layer_keys(void) {
 void leader_end_user(void) {
     strip_layer_keys();
 
-    if ( // dynamic delimiters
-        leader_sequence[0] == KC_X &&
-        leader_sequence[1] == KC_C) {
-
-        // Get the next keycode in the sequence
-        uint16_t third_key = leader_sequence[2];
-        uint16_t delimiter;
-        switch (third_key) {
-            case KC_LSFT:  // if shift is the third key,
-            case KC_RSFT:  // do not allow it to trigger xcase directly
-            case OS_LSFT:  // that would just enable camelCase
-            case OS_RSFT:  // we want the shifted version of the fourth key
-            case SC_SENT:  // NOT shift itself
-                delimiter = LSFT(leader_sequence[3]);  // the shifted fourth key is the intended delimiter
-                break;
-            default:
-                delimiter = third_key;
-                break;
-        }
-        enable_xcase_with(delimiter);  // enable xcase with the dynamic delimiter
-    }
-}
-```
-
-For macOS, Opt and Opt+Shift also produce fun characters like em-dashes that could also be used as delimiters. To allow for this, use:
-```c
-extern uint16_t leader_sequence[];
-void leader_end_user(void) {
-    strip_layer_keys();  // from the example above
-
+    // Leader, X, C, then the delimiter, typed with any Shift, Alt/Opt or AltGr it needs
     if (leader_sequence[0] == KC_X && leader_sequence[1] == KC_C) {
+        uint8_t  index = 2;  // the delimiter's modifiers start at the 3rd key
+        uint16_t mods  = 0;  // the modifiers found so far
 
-        // Check for Leader + x + c
-        uint8_t index = 2;  // Start looking at the 3rd key
-        uint16_t mods = 0;  // Store modifiers found in the sequence
-
-        // Loop to consume up to 2 modifiers (Shift and/or Alt/Opt)
-        // We limit to 2 iterations to prevent running off the end of the buffer
+        // Consume up to 2 modifiers, so Shift itself never becomes the delimiter
+        // (that would just enable camelCase)
         for (uint8_t i = 0; i < 2; i++) {
             uint16_t key = leader_sequence[index];
 
-            if (key == KC_LSFT || key == KC_RSFT || key == OS_LSFT || key == OS_RSFT) {
+            if (key == KC_LSFT || key == KC_RSFT || key == OS_LSFT || key == OS_RSFT || key == SC_SENT) {
                 mods |= QK_LSFT;
-                index++;
-            }
-            else if (key == KC_LALT || key == KC_RALT || key == KC_LOPT || key == KC_ROPT) {
+            } else if (key == KC_LALT) {  // Left Alt/Opt
                 mods |= QK_LALT;
-                index++;
+            } else if (key == KC_RALT) {  // AltGr on Windows, Right Opt on macOS
+                mods |= QK_RALT;
+            } else {
+                break;  // not a modifier: this is the delimiter's key
             }
-            else {
-                break;  // Found a non-modifier key, stop looking
-            }
+            index++;
         }
 
-        // The key at the current index is our base delimiter (e.g., KC_K)
-        uint16_t raw_delimiter = leader_sequence[index];
+        // The base key, e.g. KC_Q for AltGr+Q
+        uint16_t key = leader_sequence[index];
 
-        // Ensure we actually have a key (and didn't just type "LEADER X C Shift")
-        if (raw_delimiter != KC_NO) {
-            // Combine the base key with the accumulated modifiers
-            // e.g., KC_K | QK_LSFT | QK_LALT -> Shift+Opt+K ()
-            enable_xcase_with(raw_delimiter | mods);
+        if (key != KC_NO) {  // Skip a sequence that ended on a modifier
+            enable_xcase_with(key | mods);
         }
     }
 }
 ```
+
 
 
 ### Exiting xcase
 The mode will terminate in one of these ways:
-1. Press any key that is not on the "excluded" list. The excluded keys are:
+1. Press any key that is not on the "excluded" list. The excluded keys that will not end xcase are:
     - Alphanumeric (A-Z, 0-9)
     - Modifiers
     - Layering keys
