@@ -146,7 +146,7 @@ void leader_end_user(void) {
 
 
 ### Exiting xcase
-The mode will terminate in one of two ways:
+The mode will terminate in one of these ways:
 1. Press any key that is not on the "excluded" list. The excluded keys are:
     - Alphanumeric (A-Z, 0-9)
     - Modifiers
@@ -157,6 +157,8 @@ The mode will terminate in one of two ways:
     - The delimiter itself (if not listed above), including its base key typed with Shift held
     - Any keycodes specifically "excluded" by the user (see [Adding Excluded Keys](#adding-excluded-keys))
 2. Press the spacebar twice. xcase will automatically delete the last trailing delimiter it added (e.g., `my_var_` followed by a space becomes `my_var `), and xcase is exited. In camelCase the pending shift is dropped instead, and with Caps Lock as the delimiter the last toggle is undone.
+
+3. Optionally, stop typing. With `XCASE_IDLE_TIMEOUT` set (see [Configuration](#configuration)), xcase turns itself off after that long without a keypress. The trailing delimiter, if any, is left in place.
 
 Two kinds of keypress are passed through without replacing anything or ending the mode:
 - Space with Ctrl, Alt/Opt or GUI/Cmd held, so shortcuts like Cmd+Space still work.
@@ -169,6 +171,15 @@ To add keys to the list of keys that won't trigger the end of xcase, use the `ad
 add_xcase_exclusion_keycode(KC_DOT);  // this is the normal . key
 add_xcase_exclusion_keycode(KC_PDOT);  // this is the numpad . key
 ```
+
+
+## Configuration
+Both options are optional and go in your `config.h`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `XCASE_IDLE_TIMEOUT` | `0` (off) | Turn xcase off after this many milliseconds without a keypress, e.g. `5000`. |
+| `XCASE_MAX_EXCLUSION_KEYCODES` | `16` | How many keycodes `add_xcase_exclusion_keycode` can hold (up to 255). Each costs two bytes of RAM. |
 
 
 ## Functions
@@ -196,7 +207,7 @@ Returns true when xcase is active.
 ```c
 void add_xcase_exclusion_keycode(uint16_t keycode);
 ```
-Adds the keycode to the list of keys that won't disable xcase. Accepts up to 16 entries.
+Adds the keycode to the list of keys that won't disable xcase. Accepts up to 16 entries, or `XCASE_MAX_EXCLUSION_KEYCODES` if you set it.
 
 ### remove_xcase_exclusion_keycode
 ```c
@@ -209,3 +220,20 @@ Removes a keycode from the list of keys that won't disable xcase. Note that this
 bool is_xcase_exclusion_keycode(uint16_t keycode);
 ```
 Returns true if the keycode will allow xcase to continue.
+
+### xcase_set_user
+```c
+void xcase_set_user(bool active);
+```
+A callback, not something you call: xcase calls it once each time the mode turns on (`true`) or off (`false`), however that happened. Define it in your `keymap.c` to show the mode on an LED or similar:
+
+```c
+void xcase_set_user(bool active) {
+    if (active) {
+        // xcase just turned on: light an LED, play a tone...
+    } else {
+        // xcase just turned off
+    }
+}
+```
+If you only need to check the state from code that already runs regularly, `is_xcase_active()` does the same job.

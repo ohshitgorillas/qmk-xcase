@@ -4,7 +4,8 @@
     "license": "MIT",
     "url": "https://github.com/ohshitgorillas/qmk-xcase",
     "features": {
-        "process_record": true
+        "process_record": true,
+        "housekeeping_task": true
     },
     "keycodes": [
         {

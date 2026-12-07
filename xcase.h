@@ -20,6 +20,13 @@ void disable_xcase(void);
 bool is_xcase_active(void);
 
 /**
+ * @brief Called when xcase turns on or off.
+ * Weak: define it in your keymap to drive an LED, a layer color, a sound...
+ * @param active True if xcase just turned on, false if it just turned off.
+ */
+void xcase_set_user(bool active);
+
+/**
  * @brief Add a keycode to the exclusion list
  * (keys that will not trigger the end of xcase).
  * @param keycode The keycode to add.

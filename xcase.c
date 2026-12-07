@@ -5,15 +5,33 @@
 #include "xcase.h"
 #include "xcase_keys.h"
 
+// housekeeping_task needs community modules API 1.0.0
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
+
+// config.h options
+
+// how many keycodes add_xcase_exclusion_keycode() can hold
+#ifndef XCASE_MAX_EXCLUSION_KEYCODES
+#    define XCASE_MAX_EXCLUSION_KEYCODES 16
+#endif
+
+// turn xcase off after this many milliseconds without a keypress; 0 = never
+#ifndef XCASE_IDLE_TIMEOUT
+#    define XCASE_IDLE_TIMEOUT 0
+#endif
+
 
 // private variables
 static bool xcase_active = false;
 static uint16_t xcase_delimiter = KC_UNDS;
 static uint16_t last_keycode = KC_NO;
 
-#define MAX_EXCLUSION_KEYCODES 16
-static uint16_t exclusion_keycodes[MAX_EXCLUSION_KEYCODES];
+static uint16_t exclusion_keycodes[XCASE_MAX_EXCLUSION_KEYCODES];
 static uint8_t exclusion_keycode_count = 0;
+
+#if XCASE_IDLE_TIMEOUT > 0
+static uint32_t idle_timer = 0;
+#endif
 
 
 // private functions
@@ -46,7 +64,24 @@ static uint8_t xcase_active_mods(void) {
 }
 
 
+/**
+ * @brief Restart the idle timer, if there is one.
+ */
+static void xcase_reset_idle_timer(void) {
+#if XCASE_IDLE_TIMEOUT > 0
+    idle_timer = timer_read32();
+#endif
+}
+
+
 // public functions
+
+/**
+ * @brief Called when xcase turns on or off. Override it in your keymap.
+ * @param active True if xcase just turned on, false if it just turned off.
+ */
+__attribute__((weak)) void xcase_set_user(bool active) {}
+
 
 /**
  * @brief Check if xcase is active.
@@ -93,7 +128,7 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
  * @param keycode The keycode to add.
  */
 void add_xcase_exclusion_keycode(uint16_t keycode) {
-    if (exclusion_keycode_count >= MAX_EXCLUSION_KEYCODES) {
+    if (exclusion_keycode_count >= XCASE_MAX_EXCLUSION_KEYCODES) {
         return;  // List is full
     }
     if (is_user_exclusion_keycode(keycode)) {
@@ -179,7 +214,11 @@ void enable_xcase_with(uint16_t delimiter) {
     // use the provided delimiter directly
     xcase_delimiter = delimiter;
     last_keycode = KC_NO;
-    xcase_active = true;
+    xcase_reset_idle_timer();
+    if (!xcase_active) {
+        xcase_active = true;
+        xcase_set_user(true);
+    }
 }
 
 
@@ -187,8 +226,11 @@ void enable_xcase_with(uint16_t delimiter) {
  * @brief Disable xcase.
  */
 void disable_xcase(void) {
-    xcase_active = false;
     last_keycode = KC_NO;
+    if (xcase_active) {
+        xcase_active = false;
+        xcase_set_user(false);
+    }
 }
 
 
@@ -221,6 +263,9 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
     if (!xcase_active || !record->event.pressed) {
         return true;
     }
+
+    // any keypress counts as activity
+    xcase_reset_idle_timer();
 
     // Strip mod-tap and layer-tap to get base keycode
     uint16_t base_keycode = keycode;
@@ -277,4 +322,21 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
         last_keycode = base_keycode;
     }
     return true;
+}
+
+
+/**
+ * @brief Turn xcase off once XCASE_IDLE_TIMEOUT has passed without a keypress.
+ */
+void housekeeping_task_xcase(void) {
+#if XCASE_IDLE_TIMEOUT > 0
+    if (xcase_active && timer_elapsed32(idle_timer) >= XCASE_IDLE_TIMEOUT) {
+#    ifndef NO_ACTION_ONESHOT
+        if (xcase_delimiter == KC_LSFT && last_keycode == KC_SPC) {
+            del_oneshot_mods(MOD_BIT(KC_LSFT));  // drop the pending shift for camelCase
+        }
+#    endif
+        disable_xcase();
+    }
+#endif
 }
