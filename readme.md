@@ -74,10 +74,32 @@ For camelCase, you may pass KC_LSFT, KC_RSFT, OS_LSFT, or OS_RSFT. They all reso
 ### Dynamic Delimiters
 This module may be used to program dynamic, on-the-fly delimiters such `/` to/type/obnoxiously/long/file/paths. Youacanausealettersaasadelimitersatoo, orEVENcapsLOCKtoTYPElikeTHIS.
 
-In the example below, users may enter Leader, `X`, `C`, followed by any character to use that character as a delimiter:
+In the example below for Windows, users may enter Leader, `X`, `C`, followed by any valid keypress to use it as a delimiter:
 ```c
 extern uint16_t leader_sequence[];
+extern uint8_t  leader_sequence_size;
+
+// The Leader key also records layer keys (e.g. Fn for a delimiter on the Fn layer)
+// Remove them so the delimiter is read from the right place
+static void strip_layer_keys(void) {
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < leader_sequence_size; i++) {
+        uint16_t kc = leader_sequence[i];
+        if (!(IS_QK_TAP_DANCE(kc) || IS_QK_MOMENTARY(kc) || IS_QK_TOGGLE_LAYER(kc) ||
+              IS_QK_ONE_SHOT_LAYER(kc) || IS_QK_LAYER_MOD(kc) || IS_QK_LAYER_TAP_TOGGLE(kc) ||
+              IS_QK_TO(kc) || IS_QK_DEF_LAYER(kc) || IS_QK_PERSISTENT_DEF_LAYER(kc))) {
+            leader_sequence[kept++] = kc;
+        }
+    }
+    for (uint8_t i = kept; i < leader_sequence_size; i++) {
+        leader_sequence[i] = KC_NO;
+    }
+    leader_sequence_size = kept;
+}
+
 void leader_end_user(void) {
+    strip_layer_keys();
+
     if ( // dynamic delimiters
         leader_sequence[0] == KC_X &&
         leader_sequence[1] == KC_C) {
@@ -106,6 +128,8 @@ For macOS, Opt and Opt+Shift also produce fun characters like em-dashes that cou
 ```c
 extern uint16_t leader_sequence[];
 void leader_end_user(void) {
+    strip_layer_keys();  // from the example above
+
     if (leader_sequence[0] == KC_X && leader_sequence[1] == KC_C) {
 
         // Check for Leader + x + c
@@ -126,8 +150,7 @@ void leader_end_user(void) {
                 index++;
             }
             else {
-                // Found a non-modifier key, stop looking
-                break;
+                break;  // Found a non-modifier key, stop looking
             }
         }
 
