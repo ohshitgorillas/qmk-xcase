@@ -183,12 +183,16 @@ void enable_xcase_with(uint16_t delimiter) {
 
     // Check if the modifiers are "Visual" (Shift, Option, or Shift+Option)
     // QK_LALT = Left Option (Mac)
-    // QK_RALT = Right Option (Mac)
-    // QK_LSFT = Shift
+    // QK_RALT = Right Option (Mac), AltGr (Windows/Linux)
+    // QK_LSFT, QK_RSFT = Shift
+    // A keycode holds left mods or right mods, never both, so Shift with
+    // Right Alt is stored as QK_RSFT | QK_RALT (QK_LSFT | QK_RALT is the same value)
     bool is_visual_mod = (mods == QK_LSFT) ||
+                         (mods == QK_RSFT) ||
                          (mods == QK_LALT) ||
-                         (mods == QK_RALT) ||           // also AltGr
-                         (mods == (QK_LSFT | QK_LALT)); // Shift+Opt
+                         (mods == QK_RALT) ||
+                         (mods == (QK_LSFT | QK_LALT)) || // Shift+Opt
+                         (mods == (QK_RSFT | QK_RALT));   // Shift+AltGr, Shift+Right Opt
 
     // 3. Rejection Logic: Stage 1
     // If it's NOT a basic key AND it doesn't have valid visual modifiers, reject it.

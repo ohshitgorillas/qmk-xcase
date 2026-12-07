@@ -82,6 +82,8 @@ static inline bool xcase_key_is_bad_delimiter(uint8_t basic) {
         case KC_ESC:
         case KC_LCTL:
         case KC_RCTL:
+        case KC_LALT:  // a bare Alt/Opt or AltGr types nothing
+        case KC_RALT:
         case KC_LCMD:
         case KC_RCMD:
         case KC_SPACE:  // ...seriously?
