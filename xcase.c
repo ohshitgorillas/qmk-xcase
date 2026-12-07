@@ -32,6 +32,19 @@ static bool is_user_exclusion_keycode(uint16_t keycode) {
 }
 
 
+/**
+ * @brief Get every modifier that would apply to the next keypress.
+ * @return Real, weak and (where available) one-shot mods, as mod bits.
+ */
+static uint8_t xcase_active_mods(void) {
+    uint8_t mods = get_mods() | get_weak_mods();
+#ifndef NO_ACTION_ONESHOT
+    mods |= get_oneshot_mods();
+#endif
+    return mods;
+}
+
+
 // public functions
 
 /**
@@ -111,7 +124,7 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
         case KC_CAPS:
             return true;
         case KC_1 ... KC_0:
-            if ((get_mods()|get_oneshot_mods()|get_weak_mods()) & MOD_MASK_SHIFT) {
+            if (xcase_active_mods() & MOD_MASK_SHIFT) {
                 // do not pass symbols like !@#$ through
                 return false;
             } else {
@@ -198,8 +211,14 @@ void enable_xcase_with(uint16_t delimiter) {
     }
 
     // 4. Rejection Logic: Stage 2
-    // Reject by base key, so a modifier on top (e.g. S(KC_SPC)) changes nothing
-    switch (QK_MODS_GET_BASIC_KEYCODE(delimiter)) {
+    // Reject by base key, so a modifier on top (e.g. S(KC_SPC)) changes nothing.
+    // The one exception: a modified international or language key is a
+    // character on some layouts (S(KC_INT1) is underscore on JIS), so it stays.
+    uint8_t basic = QK_MODS_GET_BASIC_KEYCODE(delimiter);
+    if (mods && basic >= KC_INTERNATIONAL_1 && basic <= KC_LANGUAGE_9) {
+        basic = KC_A;  // accepted like any character key
+    }
+    switch (basic) {
         case KC_LSFT:
         case KC_RSFT:
             if (mods) {
@@ -291,12 +310,8 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
     }
 
     if (base_keycode == KC_SPC) {
-        uint8_t mods = get_mods() | get_weak_mods();
-#ifndef NO_ACTION_ONESHOT
-        mods |= get_oneshot_mods();
-#endif
         // Ctrl/Alt/GUI + Space is a hotkey (Spotlight, input source, ...), not a word break
-        if (mods & ~MOD_MASK_SHIFT) {
+        if (xcase_active_mods() & ~MOD_MASK_SHIFT) {
             last_keycode = KC_NO;
             return true;
         }
