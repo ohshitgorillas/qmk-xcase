@@ -3,7 +3,7 @@ xcase is a QMK feature that replaces spaces with a chosen delimiter, allowing yo
 
 This was inspired by the "case modes" scripts at https://github.com/andrewjrae/kyria-keymap/tree/master, which are now out of date due to reliance on a custom Caps Word implementation. xcase, on the other hand, does not rely on Caps Word (which has since become a standard QMK feature) but rather simply captures and replaces spaces.
 
-Compatible with layer-tap and mod-tap keys: a tapped `LT(1, KC_SPC)` is a space like any other, and holding it still gives you the layer.
+Compatible with layer-tap and mod-tap keys.
 
 
 ## Adding xcase To Your Keymap
@@ -157,8 +157,7 @@ The mode will terminate in one of these ways:
     - The delimiter itself (if not listed above), including its base key typed with Shift held
     - Any keycodes specifically "excluded" by the user (see [Adding Excluded Keys](#adding-excluded-keys))
 2. Press the spacebar twice. xcase will automatically delete the last trailing delimiter it added (e.g., `my_var_` followed by a space becomes `my_var `), and xcase is exited. In camelCase the pending shift is dropped instead, and with Caps Lock as the delimiter the last toggle is undone.
-
-3. Optionally, stop typing. With `XCASE_IDLE_TIMEOUT` set (see [Configuration](#configuration)), xcase turns itself off after that long without a keypress. The trailing delimiter, if any, is left in place.
+3. Stop typing, if `XCASE_IDLE_TIMEOUT` is set (see [Configuration](#configuration)). xcase turns off after that many milliseconds without a keypress.
 
 Two kinds of keypress are passed through without replacing anything or ending the mode:
 - Space with Ctrl, Alt/Opt or GUI/Cmd held, so shortcuts like Cmd+Space still work.
@@ -225,7 +224,7 @@ Returns true if the keycode will allow xcase to continue.
 ```c
 void xcase_set_user(bool active);
 ```
-A callback, not something you call: xcase calls it once each time the mode turns on (`true`) or off (`false`), however that happened. Define it in your `keymap.c` to show the mode on an LED or similar:
+Called by xcase whenever the mode turns on or off. Define it in your `keymap.c` to react to the change, for example to light an LED:
 
 ```c
 void xcase_set_user(bool active) {
@@ -236,4 +235,3 @@ void xcase_set_user(bool active) {
     }
 }
 ```
-If you only need to check the state from code that already runs regularly, `is_xcase_active()` does the same job.
