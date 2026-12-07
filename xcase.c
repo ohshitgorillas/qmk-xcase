@@ -3,6 +3,7 @@
 */
 
 #include "xcase.h"
+#include "xcase_keys.h"
 
 
 // private variables
@@ -77,63 +78,13 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
         return true;
     }
 
-    // pass layering keys and one-shot mods
-    if (IS_QK_MOMENTARY(keycode) ||
-        IS_QK_DEF_LAYER(keycode) ||
-        IS_QK_TOGGLE_LAYER(keycode) ||
-        IS_QK_ONE_SHOT_LAYER(keycode) ||
-        IS_QK_TO(keycode) ||
-        IS_QK_LAYER_MOD(keycode) ||
-        IS_QK_ONE_SHOT_MOD(keycode)
-    ) {
-        return true;
+    // digits pass, the symbols on them (!@#$...) do not
+    if (keycode >= KC_1 && keycode <= KC_0) {
+        return !(xcase_active_mods() & MOD_MASK_SHIFT);
     }
 
-    switch (keycode) {
-#ifdef TRI_LAYER_ENABLE // Ignore Tri Layer keys.
-        case QK_TRI_LAYER_LOWER ... QK_TRI_LAYER_UPPER:
-#endif
-#ifdef LAYER_LOCK_ENABLE // Ignore Layer Lock key.
-        case QK_LAYER_LOCK:
-#endif
-        // alphanumeric keys
-        case KC_A ... KC_Z:
-        case KC_P1 ... KC_P0:
-        // international language keys
-        case KC_INTERNATIONAL_1 ... KC_LANGUAGE_9:
-        // common delimiters
-        case KC_UNDERSCORE:
-        case KC_MINUS:
-        case KC_KP_MINUS:
-        // editing keys
-        case KC_BACKSPACE:
-        case KC_DELETE:
-        case KC_LEFT:
-        case KC_RIGHT:
-        case KC_UP:
-        case KC_DOWN:
-        // modifier keys
-        case KC_LEFT_SHIFT:
-        case KC_RIGHT_SHIFT:
-        case KC_LEFT_CTRL:
-        case KC_RIGHT_CTRL:
-        case KC_LEFT_GUI:
-        case KC_RIGHT_GUI:
-        case KC_RIGHT_ALT:
-        case KC_LEFT_ALT:
-        case KC_CAPS:
-            return true;
-        case KC_1 ... KC_0:
-            if (xcase_active_mods() & MOD_MASK_SHIFT) {
-                // do not pass symbols like !@#$ through
-                return false;
-            } else {
-                // do pass unshifted numbers through
-                return true;
-            }
-        default:
-            return false;
-    }
+    // everything else is decided by the hardcoded list
+    return xcase_key_continues(keycode);
 }
 
 
@@ -218,36 +169,11 @@ void enable_xcase_with(uint16_t delimiter) {
     if (mods && basic >= KC_INTERNATIONAL_1 && basic <= KC_LANGUAGE_9) {
         basic = KC_A;  // accepted like any character key
     }
-    switch (basic) {
-        case KC_LSFT:
-        case KC_RSFT:
-            if (mods) {
-                return;  // a modified shift is not camelCase, and not a character
-            }
-            break;
-
-        // unacceptable delimiters
-        case KC_NO:
-        case KC_F1 ... KC_F12:
-        case KC_F13 ... KC_LPAD:
-        case KC_BACKSPACE:
-        case KC_DEL:
-        case KC_HOME:
-        case KC_END:
-        case KC_PGUP:
-        case KC_PGDN:
-        case KC_PSCR:
-        case KC_SCRL:
-        case KC_PAUS:
-        case KC_INS:
-        case KC_NUM:
-        case KC_ESC:
-        case KC_LCTL:
-        case KC_RCTL:
-        case KC_LCMD:
-        case KC_RCMD:
-        case KC_SPACE:  // ...seriously?
-            return;  // do not pass go, do not collect $200
+    if ((basic == KC_LSFT || basic == KC_RSFT) && mods) {
+        return;  // a modified shift is not camelCase, and not a character
+    }
+    if (xcase_key_is_bad_delimiter(basic)) {
+        return;  // do not pass go, do not collect $200
     }
 
     // use the provided delimiter directly
