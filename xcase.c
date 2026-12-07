@@ -196,7 +196,7 @@ void enable_xcase_with(uint16_t delimiter) {
         case KC_LCMD:
         case KC_RCMD:
         case KC_SPACE:  // ...seriously?
-            return;  // do not pass go, do not col-lect $200
+            return;  // do not pass go, do not collect $200
 
         // use the provided delimiter directly
         default:
