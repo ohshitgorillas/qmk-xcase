@@ -74,6 +74,24 @@ static void xcase_reset_idle_timer(void) {
 }
 
 
+/**
+ * @brief Check if xcase is typing camelCase (a shifted letter, not a delimiter).
+ */
+static bool is_camel_case(void) {
+    return xcase_delimiter == KC_LSFT;
+}
+
+
+/**
+ * @brief Drop the one-shot shift a space left waiting for the next letter.
+ */
+static void drop_pending_camel_shift(void) {
+#ifndef NO_ACTION_ONESHOT
+    del_oneshot_mods(MOD_BIT(KC_LSFT));
+#endif
+}
+
+
 // public functions
 
 /**
@@ -294,10 +312,8 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
         // check for double space to exit xcase mode
         if (last_was_space) {
             // undo what the first space did
-            if (xcase_delimiter == KC_LSFT) {
-#ifndef NO_ACTION_ONESHOT
-                del_oneshot_mods(MOD_BIT(KC_LSFT));  // drop the pending shift for camelCase
-#endif
+            if (is_camel_case()) {
+                drop_pending_camel_shift();
             } else if (xcase_delimiter == KC_CAPS) {
                 tap_code(KC_CAPS);  // toggle Caps Lock back
             } else {
@@ -308,7 +324,7 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
         }
 
         // replace space with delimiter
-        if (xcase_delimiter == KC_LSFT) {
+        if (is_camel_case()) {
 #ifndef NO_ACTION_ONESHOT
             add_oneshot_mods(MOD_BIT(KC_LSFT));  // add one-shot shift for camelCase
 #endif
@@ -335,11 +351,9 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
 void housekeeping_task_xcase(void) {
 #if XCASE_IDLE_TIMEOUT > 0
     if (xcase_active && timer_elapsed32(idle_timer) >= XCASE_IDLE_TIMEOUT) {
-#    ifndef NO_ACTION_ONESHOT
-        if (xcase_delimiter == KC_LSFT && last_was_space) {
-            del_oneshot_mods(MOD_BIT(KC_LSFT));  // drop the pending shift for camelCase
+        if (is_camel_case() && last_was_space) {
+            drop_pending_camel_shift();
         }
-#    endif
         disable_xcase();
     }
 #endif
