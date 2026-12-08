@@ -68,13 +68,13 @@ void leader_end_user(void) {
     }
 }
 ```
-For camelCase, you may pass KC_LSFT, KC_RSFT, OS_LSFT, or OS_RSFT. They all resolve to a one-shot left shift. camelCase is unavailable in a build that defines `NO_ACTION_ONESHOT`.
+For camelCase, you may pass `KC_LSFT`, `KC_RSFT`, `OS_LSFT`, or `OS_RSFT`; they all resolve to a one-shot left shift. Camel case is unavailable in a build that defines `NO_ACTION_ONESHOT`.
 
 
 ### Dynamic Delimiters
 This module may be used to program dynamic, on-the-fly delimiters such as `/` to/type/obnoxiously/long/file/paths. Youacanausealettersaasadelimitersatoo, orEVENcapsLOCKtoTYPElikeTHIS.
 
-In the example below for Windows, users may enter Leader, `X`, `C`, followed by any valid keypress to use it as a delimiter:
+In the example below, a user presses the Leader key followed by `X`, `C`, then any valid keycode to use it as a delimiter:
 ```c
 extern uint16_t leader_sequence[];
 extern uint8_t  leader_sequence_size;
@@ -131,7 +131,7 @@ void leader_end_user(void) {
     }
 }
 ```
-
+This example supports Alt Gr characters and also works for macOS, which uses Opt or Shift+Opt to produce special symbols like em-dashes. Extra—long—kebab—case, anyone?
 
 
 ### Exiting xcase
