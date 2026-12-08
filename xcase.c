@@ -24,7 +24,7 @@ ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 // private variables
 static bool xcase_active = false;
 static uint16_t xcase_delimiter = KC_UNDS;
-static uint16_t last_keycode = KC_NO;
+static bool last_was_space = false;  // the last key was a space xcase turned into a delimiter
 
 static uint16_t exclusion_keycodes[XCASE_MAX_EXCLUSION_KEYCODES];
 static uint8_t exclusion_keycode_count = 0;
@@ -217,7 +217,7 @@ void enable_xcase_with(uint16_t delimiter) {
 
     // use the provided delimiter directly
     xcase_delimiter = delimiter;
-    last_keycode = KC_NO;
+    last_was_space = false;
     xcase_reset_idle_timer();
     if (!xcase_active) {
         xcase_active = true;
@@ -230,7 +230,7 @@ void enable_xcase_with(uint16_t delimiter) {
  * @brief Disable xcase.
  */
 void disable_xcase(void) {
-    last_keycode = KC_NO;
+    last_was_space = false;
     if (xcase_active) {
         xcase_active = false;
         xcase_set_user(false);
@@ -287,12 +287,12 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
     if (base_keycode == KC_SPC) {
         // Ctrl/Alt/GUI + Space is a hotkey (Spotlight, input source, ...), not a word break
         if (xcase_active_mods() & ~MOD_MASK_SHIFT) {
-            last_keycode = KC_NO;
+            last_was_space = false;
             return true;
         }
 
         // check for double space to exit xcase mode
-        if (last_keycode == KC_SPC) {
+        if (last_was_space) {
             // undo what the first space did
             if (xcase_delimiter == KC_LSFT) {
 #ifndef NO_ACTION_ONESHOT
@@ -315,7 +315,7 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
         } else {
             tap_code16(xcase_delimiter);  // send the delimiter
         }
-        last_keycode = KC_SPC;
+        last_was_space = true;
         return false; // do not send space
     }
 
@@ -323,7 +323,7 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
     if (!is_xcase_exclusion_keycode(base_keycode)) {
         disable_xcase();
     } else {
-        last_keycode = base_keycode;
+        last_was_space = false;
     }
     return true;
 }
@@ -336,7 +336,7 @@ void housekeeping_task_xcase(void) {
 #if XCASE_IDLE_TIMEOUT > 0
     if (xcase_active && timer_elapsed32(idle_timer) >= XCASE_IDLE_TIMEOUT) {
 #    ifndef NO_ACTION_ONESHOT
-        if (xcase_delimiter == KC_LSFT && last_keycode == KC_SPC) {
+        if (xcase_delimiter == KC_LSFT && last_was_space) {
             del_oneshot_mods(MOD_BIT(KC_LSFT));  // drop the pending shift for camelCase
         }
 #    endif
