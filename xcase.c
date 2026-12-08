@@ -92,6 +92,34 @@ static void drop_pending_camel_shift(void) {
 }
 
 
+/**
+ * @brief Type the delimiter in place of a space.
+ */
+static void send_delimiter(void) {
+    if (is_camel_case()) {
+#ifndef NO_ACTION_ONESHOT
+        add_oneshot_mods(MOD_BIT(KC_LSFT));  // shift the next letter
+#endif
+    } else {
+        tap_code16(xcase_delimiter);
+    }
+}
+
+
+/**
+ * @brief Take back what send_delimiter() did.
+ */
+static void undo_delimiter(void) {
+    if (is_camel_case()) {
+        drop_pending_camel_shift();
+    } else if (xcase_delimiter == KC_CAPS) {
+        tap_code(KC_CAPS);  // toggle Caps Lock back
+    } else {
+        tap_code(KC_BSPC);  // remove the delimiter
+    }
+}
+
+
 // public functions
 
 /**
@@ -309,28 +337,14 @@ bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
             return true;
         }
 
-        // check for double space to exit xcase mode
+        // a double space ends xcase: take back the first one, let the second through
         if (last_was_space) {
-            // undo what the first space did
-            if (is_camel_case()) {
-                drop_pending_camel_shift();
-            } else if (xcase_delimiter == KC_CAPS) {
-                tap_code(KC_CAPS);  // toggle Caps Lock back
-            } else {
-                tap_code(KC_BSPC);  // remove the trailing delimiter
-            }
+            undo_delimiter();
             disable_xcase();
-            return true; // Let the second space through
+            return true;
         }
 
-        // replace space with delimiter
-        if (is_camel_case()) {
-#ifndef NO_ACTION_ONESHOT
-            add_oneshot_mods(MOD_BIT(KC_LSFT));  // add one-shot shift for camelCase
-#endif
-        } else {
-            tap_code16(xcase_delimiter);  // send the delimiter
-        }
+        send_delimiter();
         last_was_space = true;
         return false; // do not send space
     }
