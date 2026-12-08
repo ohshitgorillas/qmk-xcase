@@ -191,11 +191,8 @@ void add_xcase_exclusion_keycode(uint16_t keycode) {
 void remove_xcase_exclusion_keycode(uint16_t keycode) {
     for (uint8_t i = 0; i < exclusion_keycode_count; i++) {
         if (exclusion_keycodes[i] == keycode) {
-            // Shift remaining elements down
-            for (uint8_t j = i; j < exclusion_keycode_count - 1; j++) {
-                exclusion_keycodes[j] = exclusion_keycodes[j + 1];
-            }
-            exclusion_keycode_count--;
+            // order does not matter: move the last keycode into the gap
+            exclusion_keycodes[i] = exclusion_keycodes[--exclusion_keycode_count];
             return;
         }
     }
