@@ -41,10 +41,12 @@ void add_xcase_exclusion_keycode(uint16_t keycode);
 void remove_xcase_exclusion_keycode(uint16_t keycode);
 
 /**
- * @brief Check if a keycode is on the user's exclusion list
+ * @brief Check if a keycode keeps xcase running
  * (keys that will not trigger the end of xcase).
+ * Checks the user's exclusion list, the active delimiter, unshifted digits
+ * and the built-in list in xcase_keys.h.
  * @param keycode The keycode to check.
- * @return True if the keycode is on the user's exclusion list, false otherwise.
+ * @return True if the keycode is an exclusion, false otherwise.
  */
 bool is_xcase_exclusion_keycode(uint16_t keycode);
 

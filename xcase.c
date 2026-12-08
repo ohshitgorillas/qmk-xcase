@@ -1,6 +1,7 @@
-/* Simple xcase implementation
-* Replaces spaces with delimiters for snake_case, kebab-case, camelCase
-*/
+/* xcase: while it is on, a space types a delimiter instead, for snake_case,
+ * kebab-case or camelCase. A double space or a key that ends a word turns it off.
+ * The public API is documented in xcase.h; the key lists live in xcase_keys.h.
+ */
 
 #include "xcase.h"
 #include "xcase_keys.h"
@@ -120,30 +121,17 @@ static void undo_delimiter(void) {
 }
 
 
-// public functions
+// public functions (documented in xcase.h)
 
-/**
- * @brief Called when xcase turns on or off. Override it in your keymap.
- * @param active True if xcase just turned on, false if it just turned off.
- */
+// does nothing unless the keymap defines its own
 __attribute__((weak)) void xcase_set_user(bool active) {}
 
 
-/**
- * @brief Check if xcase is active.
- * @return True if xcase is active, false otherwise.
- */
 bool is_xcase_active(void) {
     return xcase_active;
 }
 
 
-/**
- * @brief Check if a keycode is an exclusion.
- * Exclusions are keycodes that will not trigger the end of xcase.
- * @param keycode The keycode to check.
- * @return True if the keycode is an exclusion, false otherwise.
- */
 bool is_xcase_exclusion_keycode(uint16_t keycode) {
     // pass keycodes on the user's exclusion list
     if (is_user_exclusion_keycode(keycode)) {
@@ -169,10 +157,6 @@ bool is_xcase_exclusion_keycode(uint16_t keycode) {
 }
 
 
-/**
- * @brief Add a keycode to the exclusion list.
- * @param keycode The keycode to add.
- */
 void add_xcase_exclusion_keycode(uint16_t keycode) {
     if (exclusion_keycode_count >= XCASE_MAX_EXCLUSION_KEYCODES) {
         return;  // List is full
@@ -184,10 +168,6 @@ void add_xcase_exclusion_keycode(uint16_t keycode) {
 }
 
 
-/**
- * @brief Remove a keycode from the exclusion list.
- * @param keycode The keycode to remove.
- */
 void remove_xcase_exclusion_keycode(uint16_t keycode) {
     for (uint8_t i = 0; i < exclusion_keycode_count; i++) {
         if (exclusion_keycodes[i] == keycode) {
@@ -199,10 +179,6 @@ void remove_xcase_exclusion_keycode(uint16_t keycode) {
 }
 
 
-/**
- * @brief Enable xcase with a given delimiter.
- * @param delimiter The keycode to use as a delimiter.
- */
 void enable_xcase_with(uint16_t delimiter) {
     // 1. camelCase
     // Any plain or one-shot shift means "shift the next letter".
@@ -269,9 +245,6 @@ void enable_xcase_with(uint16_t delimiter) {
 }
 
 
-/**
- * @brief Disable xcase.
- */
 void disable_xcase(void) {
     last_was_space = false;
     if (xcase_active) {
@@ -281,28 +254,22 @@ void disable_xcase(void) {
 }
 
 
-/**
- * @brief Process a keypress with xcase.
- * @param keycode The keycode of the keypress.
- * @param record The keyrecord to process.
- * @return True if the keypress is returned to the caller, false otherwise.
- */
 bool process_record_xcase(uint16_t keycode, keyrecord_t *record) {
     // Handle activation/deactivation keycodes first
     if (record->event.pressed) {
         switch (keycode) {
             case XCASE_SNAKE:
                 enable_xcase_with(KC_UNDS);
-                return false; // Keycode handled
+                return false;
             case XCASE_KEBAB:
                 enable_xcase_with(KC_MINS);
-                return false; // Keycode handled
+                return false;
             case XCASE_CAMEL:
                 enable_xcase_with(KC_LSFT);
-                return false; // Keycode handled
+                return false;
             case XCASE_OFF:
                 disable_xcase();
-                return false; // Keycode handled
+                return false;
         }
     }
 
